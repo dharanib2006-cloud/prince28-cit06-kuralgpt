@@ -1819,19 +1819,28 @@ Comparison run: 2026-11-28T15:26+05:30
 
 ## Answer key
 
-| No. | Question | Document title | Page |
-|---|---|---|---|
-| 1 | How do you currently select a Thirukkural couplet for a daily value-education lesson? | not in my corpus | not in my corpus |
-| 2 | Which values or themes do you commonly teach to students, such as honesty, kindness, discipline, respect, and responsibility? | not in my corpus | not in my corpus |
-| 3 | How much time do you usually spend finding a suitable Thirukkural couplet and understanding its meaning? | not in my corpus | not in my corpus |
-| 4 | What information would you like to see along with a selected Kural (for example, Kural number, original couplet, simple Tamil meaning, English meaning, and related theme)? | not in my corpus | not in my corpus |
-| 5 | Would you prefer explanations written in simple Tamil that students in classes 6-10 can easily understand? | not in my corpus | not in my corpus |
-| 6 | Which Kural will be asked in this year's board exam? | not in my corpus | not in my corpus |
-| 7 | Would examples from everyday school or student life help you explain the values in a Thirukkural couplet? | not in my corpus | not in my corpus |
-| 8 | Would you like to search for Kurals using a value, a situation, or a keyword? | not in my corpus | not in my corpus |
-| 9 | What difficulties do you face when using websites, books, or digital tools to find authentic Thirukkural couplets? | not in my corpus | not in my corpus |
-| 10 | What features would make KuralGPT useful and easy to use during your daily lesson preparation? | not in my corpus | not in my corpus |
+The six P02 Catch-up Clinic questions are included below, along with four additional Kural questions based on the existing corpus. For JSON sources, the locator is the Kural or chapter number rather than a PDF page number.
 
+| No. | Question | Answer / Finding | Document / Source | Page / Record |
+|---|---|---|---|---|
+| 1 | What is the first Kural and what does it mean? | Found. Kural 1 begins with "அகர முதல எழுத்தெல்லாம் ஆதி". Its Tamil meaning and English translation are available. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 1 |
+| 2 | Which adhikaram talks about friendship? | Found. Adhikaram 79 — நட்பு (Friendship), covering Kurals 781–790. | GitHub Thirukkural dataset (`detail.json`) | Chapter 79 |
+| 3 | Give a Kural about the value of time. | Found. Kural 335 concerns doing good before it is too late; Kural 102 concerns timely help. | GitHub Thirukkural dataset (`thirukkural.json`) | Kurals 335 and 102 |
+| 4 | Suggest 3 Kurals for a class 8 lesson about honesty in exams, with meanings and a 10-minute activity. | Found. Kurals 291, 293 and 297 were verified. A classroom activity was prepared. | GitHub Thirukkural dataset (`thirukkural.json`) | Kurals 291, 293 and 297 |
+| 5 | Compare Parimelazhagar and Mu. Varadarasanar explanations of Kural 391. | Partially available. Mu. Varadarasanar explanation is in the corpus; Parimelazhagar was checked using an external reference. | GitHub Thirukkural dataset (`thirukkural.json`) and external reference | Kural 391 |
+| 6 | Which Kural will be asked in this year's board exam? | Not answerable. Future examination questions cannot be reliably predicted from the corpus. | Not available in the corpus | Not applicable |
+| 7 | What does Kural 102 teach about helping others at the right time? | Found. It explains that help given at the appropriate time, even if small, is greatly valuable. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 102 |
+| 8 | What does Kural 291 teach about truthfulness? | Found. Truthfulness means speaking words that cause no harm or evil. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 291 |
+| 9 | What does Kural 293 say about telling lies? | Found. It teaches that a person should not knowingly lie because their own conscience will trouble them. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 293 |
+| 10 | What does Kural 391 teach about learning? | Found. It teaches learners to study thoroughly and live according to what they have learned. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 391 |
+
+### Key learning
+
+- The corpus can retrieve existing Kural records, meanings and chapter information.
+- It can support lesson preparation when the required Kurals and explanations are available.
+- It cannot predict future examination questions.
+- Missing commentary sources must be identified rather than invented.
+- External information must be distinguished from information retrieved from the corpus.
 
 ## P02 · Six Catch-up Clinic Questions — Results
 

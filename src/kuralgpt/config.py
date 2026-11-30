@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -49,6 +50,11 @@ class Settings(BaseSettings):
     ingest_rpm: float = 12.0
     ingest_job_timeout: int = 300
     ingest_max_tries: int = 3
+
+    # Chunking (Day 11). Sizes are in tokens: about 4 characters each.
+    chunk_strategy: Literal["fixed", "structure"] = "structure"
+    chunk_tokens: int = 400
+    chunk_overlap: int = 60
 
     log_level: str = "INFO"
     data_file: Path = Path("data/sample_records.json")
