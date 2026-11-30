@@ -1831,3 +1831,23 @@ Comparison run: 2026-11-28T15:26+05:30
 | 8 | Would you like to search for Kurals using a value, a situation, or a keyword? | not in my corpus | not in my corpus |
 | 9 | What difficulties do you face when using websites, books, or digital tools to find authentic Thirukkural couplets? | not in my corpus | not in my corpus |
 | 10 | What features would make KuralGPT useful and easy to use during your daily lesson preparation? | not in my corpus | not in my corpus |
+
+
+## P02 · Six Catch-up Clinic Questions — Results
+
+| No. | Question | Result | Evidence / Notes |
+|---|---|---|---|
+| 1 | What is the first Kural and what does it mean? | Found | Kural 1, Tamil meaning and English translation found in the corpus. |
+| 2 | Which adhikaram talks about friendship? | Found | Adhikaram 79 — நட்பு (Friendship), Kurals 781–790. |
+| 3 | Give a Kural about the value of time. | Found | Kural 335 selected; Kural 102 is another relevant result. |
+| 4 | Suggest 3 Kurals for a class 8 lesson about honesty in exams, with meanings and a 10-minute activity. | Found | Kurals 291, 293 and 297 verified. Classroom activity prepared. |
+| 5 | Compare Parimelazhagar and Mu. Varadarasanar explanations of Kural 391. | Partially in corpus; completed using external source | Mu. Varadarasanar (`mv`) found in corpus. Parimelazhagar verified using an external reference, not the current corpus. |
+| 6 | Which Kural will be asked in this year's board exam? | Not answerable | Future examination questions cannot be reliably predicted from the corpus. |
+
+### Key learning
+
+- The corpus can retrieve existing Kural records, meanings and chapter information.
+- It can support lesson preparation when the required Kurals and explanations are available.
+- It cannot predict future examination questions.
+- Missing commentary sources must be identified rather than invented.
+- External information must be distinguished from information retrieved from the corpus.
