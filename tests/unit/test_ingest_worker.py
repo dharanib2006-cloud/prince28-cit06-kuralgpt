@@ -73,6 +73,9 @@ async def test_ingest_document_completes_successfully(
 ):
     ctx, item, local_file = worker_context
 
+    monkeypatch.setattr(ingest, "_chunk_document", AsyncMock(return_value=1))
+    monkeypatch.setattr(ingest, "_refresh_chunk_metadata", AsyncMock())
+
     monkeypatch.setattr(
         ingest,
         "_update_item",
@@ -168,6 +171,9 @@ async def test_ingest_document_rejects_missing_metadata(
     monkeypatch,
 ):
     ctx, item, local_file = worker_context
+
+    monkeypatch.setattr(ingest, "_chunk_document", AsyncMock(return_value=1))
+    monkeypatch.setattr(ingest, "_refresh_chunk_metadata", AsyncMock())
 
     monkeypatch.setattr(ingest, "_update_item", AsyncMock())
     monkeypatch.setattr(ingest, "_wait_for_llm_slot", AsyncMock())
