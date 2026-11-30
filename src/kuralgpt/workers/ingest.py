@@ -7,11 +7,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from kuralgpt.database import get_session_factory as get_sync_session_factory
+from kuralgpt.db.chunks import ChunkRepository
+from kuralgpt.db.session import get_session_factory as get_async_session_factory
+from kuralgpt.ingest.chunk import chunk_pages
 from kuralgpt.ingest.parse import ParseError, parse_file
 from kuralgpt.ingest.store import record_parse_failure, store_parsed_document
 from kuralgpt.llm.extract import document_text, extract, get_document, save
 from kuralgpt.llm.prompts import load_prompt
-from kuralgpt.models import IngestItem
+from kuralgpt.models import Document, IngestItem
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +155,44 @@ def _record_failure(
         session.commit()
 
 
+async def _chunk_document(document_id: int, settings) -> int:
+    """Create chunks for a stored document if the strategy is not present."""
+    strategy = settings.chunk_strategy
+
+    async with get_async_session_factory()() as session:
+        document = await session.get(Document, document_id)
+
+        if document is None:
+            raise ValueError(f"Document {document_id} was not found for chunking.")
+
+        repository = ChunkRepository(session)
+
+        if await repository.exists(document_id, strategy):
+            return 0
+
+        pages = await repository.pages(document_id)
+        pieces = chunk_pages(
+            pages,
+            strategy=strategy,
+            max_tokens=settings.chunk_tokens,
+            overlap=settings.chunk_overlap,
+        )
+
+        return await repository.replace(document, strategy, pieces)
+
+
+async def _refresh_chunk_metadata(document_id: int) -> None:
+    """Copy newly extracted document metadata into its existing chunks."""
+    async with get_async_session_factory()() as session:
+        document = await session.get(Document, document_id)
+
+        if document is None:
+            raise ValueError(f"Document {document_id} was not found for metadata refresh.")
+
+        repository = ChunkRepository(session)
+        await repository.refresh_metadata(document)
+
+
 async def _wait_for_llm_slot(ctx: dict) -> None:
     """Apply the configured minimum delay between LLM calls."""
     rpm = max(float(ctx["settings"].ingest_rpm), 0.1)
@@ -243,6 +284,13 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
                 source_url,
             )
 
+            chunk_count = await _chunk_document(document_id, settings)
+            logger.info(
+                "Created %s chunks for document %s",
+                chunk_count,
+                document_id,
+            )
+
             document = await asyncio.to_thread(get_document, document_id)
 
             if document is None:
@@ -274,6 +322,8 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
                 extraction,
                 str(PROMPT_VERSION),
             )
+
+            await _refresh_chunk_metadata(document_id)
 
             await _update_item(
                 session_factory,

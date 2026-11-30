@@ -109,3 +109,118 @@ async def test_update_item_status_and_missing_item(clean_database):
             status="failed",
         )
         assert missing is None
+
+
+async def test_worker_keeps_chunks_when_metadata_extraction_fails(
+    clean_database,
+    tmp_path,
+    monkeypatch,
+):
+    """Verify chunks remain stored when worker metadata extraction fails."""
+    import asyncio
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from sqlalchemy import select
+
+    from kuralgpt.db.ingest_jobs import create_job
+    from kuralgpt.db.session import get_session_factory
+    from kuralgpt.models import Chunk, Document, IngestItem, Page
+    from kuralgpt.workers import ingest
+
+    session_factory = get_session_factory()
+    local_file = tmp_path / "sample.pdf"
+    local_file.write_bytes(b"sample document")
+
+    async with session_factory() as session:
+        document = Document(
+            external_id=f"worker-test-{uuid.uuid4().hex}",
+            title="Worker Chunk Integration Test",
+            doc_type="pdf",
+            sha256=uuid.uuid4().hex * 2,
+            metadata_={"source": "integration-test"},
+        )
+        document.pages.append(
+            Page(
+                page_no=1,
+                text="This is real PostgreSQL content for worker chunk testing.",
+                headings=["Introduction"],
+            )
+        )
+        session.add(document)
+        await session.commit()
+        await session.refresh(document)
+        document_id = document.id
+
+        job = await create_job(
+            session,
+            uuid.uuid4().hex,
+            [{"path": str(local_file)}],
+        )
+        result = await session.execute(select(IngestItem).where(IngestItem.job_id == job.id))
+        item_id = result.scalar_one().id
+
+    ctx = {
+        "settings": SimpleNamespace(
+            manifest_file=tmp_path / "manifest.jsonl",
+            ingest_rpm=12.0,
+            chunk_strategy="structure",
+            chunk_tokens=400,
+            chunk_overlap=60,
+        ),
+        "async_session_factory": session_factory,
+        "gateway": object(),
+        "ingest_semaphore": asyncio.Semaphore(1),
+        "pace_lock": asyncio.Lock(),
+        "last_llm_call": 0.0,
+        "job_try": 1,
+    }
+
+    monkeypatch.setattr(
+        ingest,
+        "parse_file",
+        lambda path: SimpleNamespace(
+            pages=[SimpleNamespace(text="Sample page")],
+            title="Worker Chunk Integration Test",
+        ),
+    )
+    monkeypatch.setattr(
+        ingest,
+        "_store_document",
+        lambda *args: document_id,
+    )
+    monkeypatch.setattr(
+        ingest,
+        "get_document",
+        lambda document_id: SimpleNamespace(id=document_id),
+    )
+    monkeypatch.setattr(
+        ingest,
+        "document_text",
+        lambda document: "Sample document text",
+    )
+    monkeypatch.setattr(ingest, "load_prompt", lambda *args: "Test prompt")
+    monkeypatch.setattr(ingest, "_wait_for_llm_slot", AsyncMock())
+    monkeypatch.setattr(
+        ingest,
+        "extract",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                metadata=None,
+                error="Metadata extraction failed",
+            )
+        ),
+    )
+
+    with pytest.raises(ValueError, match="Metadata extraction failed"):
+        await ingest.ingest_document(ctx, item_id)
+
+    async with session_factory() as session:
+        chunks = list(await session.scalars(select(Chunk).where(Chunk.document_id == document_id)))
+        item = await session.get(IngestItem, item_id)
+
+        assert chunks
+        assert any("PostgreSQL content" in chunk.text for chunk in chunks)
+        assert item is not None
+        assert item.status == "failed"

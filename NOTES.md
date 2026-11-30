@@ -1819,19 +1819,28 @@ Comparison run: 2026-11-28T15:26+05:30
 
 ## Answer key
 
-| No. | Question | Document title | Page |
-|---|---|---|---|
-| 1 | How do you currently select a Thirukkural couplet for a daily value-education lesson? | not in my corpus | not in my corpus |
-| 2 | Which values or themes do you commonly teach to students, such as honesty, kindness, discipline, respect, and responsibility? | not in my corpus | not in my corpus |
-| 3 | How much time do you usually spend finding a suitable Thirukkural couplet and understanding its meaning? | not in my corpus | not in my corpus |
-| 4 | What information would you like to see along with a selected Kural (for example, Kural number, original couplet, simple Tamil meaning, English meaning, and related theme)? | not in my corpus | not in my corpus |
-| 5 | Would you prefer explanations written in simple Tamil that students in classes 6-10 can easily understand? | not in my corpus | not in my corpus |
-| 6 | Which Kural will be asked in this year's board exam? | not in my corpus | not in my corpus |
-| 7 | Would examples from everyday school or student life help you explain the values in a Thirukkural couplet? | not in my corpus | not in my corpus |
-| 8 | Would you like to search for Kurals using a value, a situation, or a keyword? | not in my corpus | not in my corpus |
-| 9 | What difficulties do you face when using websites, books, or digital tools to find authentic Thirukkural couplets? | not in my corpus | not in my corpus |
-| 10 | What features would make KuralGPT useful and easy to use during your daily lesson preparation? | not in my corpus | not in my corpus |
+The six P02 Catch-up Clinic questions are included below, along with four additional Kural questions based on the existing corpus. For JSON sources, the locator is the Kural or chapter number rather than a PDF page number.
 
+| No. | Question | Answer / Finding | Document / Source | Page / Record |
+|---|---|---|---|---|
+| 1 | What is the first Kural and what does it mean? | Found. Kural 1 begins with "அகர முதல எழுத்தெல்லாம் ஆதி". Its Tamil meaning and English translation are available. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 1 |
+| 2 | Which adhikaram talks about friendship? | Found. Adhikaram 79 — நட்பு (Friendship), covering Kurals 781–790. | GitHub Thirukkural dataset (`detail.json`) | Chapter 79 |
+| 3 | Give a Kural about the value of time. | Found. Kural 335 concerns doing good before it is too late; Kural 102 concerns timely help. | GitHub Thirukkural dataset (`thirukkural.json`) | Kurals 335 and 102 |
+| 4 | Suggest 3 Kurals for a class 8 lesson about honesty in exams, with meanings and a 10-minute activity. | Found. Kurals 291, 293 and 297 were verified. A classroom activity was prepared. | GitHub Thirukkural dataset (`thirukkural.json`) | Kurals 291, 293 and 297 |
+| 5 | Compare Parimelazhagar and Mu. Varadarasanar explanations of Kural 391. | Partially available. Mu. Varadarasanar explanation is in the corpus; Parimelazhagar was checked using an external reference. | GitHub Thirukkural dataset (`thirukkural.json`) and external reference | Kural 391 |
+| 6 | Which Kural will be asked in this year's board exam? | Not answerable. Future examination questions cannot be reliably predicted from the corpus. | Not available in the corpus | Not applicable |
+| 7 | What does Kural 102 teach about helping others at the right time? | Found. It explains that help given at the appropriate time, even if small, is greatly valuable. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 102 |
+| 8 | What does Kural 291 teach about truthfulness? | Found. Truthfulness means speaking words that cause no harm or evil. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 291 |
+| 9 | What does Kural 293 say about telling lies? | Found. It teaches that a person should not knowingly lie because their own conscience will trouble them. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 293 |
+| 10 | What does Kural 391 teach about learning? | Found. It teaches learners to study thoroughly and live according to what they have learned. | GitHub Thirukkural dataset (`thirukkural.json`) | Kural 391 |
+
+### Key learning
+
+- The corpus can retrieve existing Kural records, meanings and chapter information.
+- It can support lesson preparation when the required Kurals and explanations are available.
+- It cannot predict future examination questions.
+- Missing commentary sources must be identified rather than invented.
+- External information must be distinguished from information retrieved from the corpus.
 
 ## P02 · Six Catch-up Clinic Questions — Results
 
@@ -1851,3 +1860,86 @@ Comparison run: 2026-11-28T15:26+05:30
 - It cannot predict future examination questions.
 - Missing commentary sources must be identified rather than invented.
 - External information must be distinguished from information retrieved from the corpus.
+
+
+# Day 11 - Step 4: Chunk Statistics and Strategy Decision
+
+## 1. Chunk statistics
+
+Statistics were collected from the Neon PostgreSQL corpus containing 1,351 documents.
+
+| Metric | Structure | Fixed |
+|---|---:|---:|
+| Documents | 1,351 | 1,351 |
+| Chunks | 4,728 | 4,395 |
+| Parent chunks | 2,104 | 0 |
+| Total tokens | 846,948 | 971,859 |
+| Minimum tokens | 2 | 13 |
+| P10 | 11 | 60 |
+| Median | 66 | 70 |
+| P90 | 399 | 400 |
+| Maximum | 727 | 400 |
+| Tiny chunks (<20 tokens) | 653 | 2 |
+| Over 400 tokens | 148 | 0 |
+| Duplicate hashes | 1,086 | 1,370 |
+
+### Token histogram
+
+Buckets: 0-50, 50-100, 100-200, 200-300, 300-400, 400-600, 600-1000, and above 1000 tokens.
+
+| Bucket | Structure | Fixed |
+|---|---:|---:|
+| 0-50 | 1,209 | 5 |
+| 50-100 | 1,424 | 2,326 |
+| 100-200 | 203 | 10 |
+| 200-300 | 238 | 8 |
+| 300-400 | 1,190 | 23 |
+| 400-600 | 424 | 2,023 |
+| 600-1000 | 40 | 0 |
+| Above 1000 | 0 | 0 |
+
+## 2. Seeded spot checks
+
+Five chunks per strategy were inspected using seed 11.
+
+| # | Strategy | Document (short title) | Page | Tokens | Makes sense alone? | Observation |
+|---:|---|---|---:|---:|---|---|
+| 1 | Structure | GitHub Thirukkural JSON | 20 | 373 | No | Starts inside a JSON record; contains multiple Kural entries. |
+| 2 | Structure | GitHub Thirukkural JSON | 22 | 547 | No | Multiple records; exceeds the 400-token target. |
+| 3 | Structure | GitHub Thirukkural JSON | 73 | 397 | No | Starts inside a JSON object and contains multiple entries. |
+| 4 | Structure | GitHub Thirukkural JSON | 231 | 350 | No | JSON fragment containing Kural 734; incomplete boundaries. |
+| 5 | Structure | GitHub README | 1 | 205 | Yes | Complete JSON code block for Kural 1, with its meanings and translation. |
+| 6 | Fixed | GitHub Thirukkural JSON | 68 | 68 | No | Starts partway through an explanation. |
+| 7 | Fixed | GitHub Thirukkural JSON | 219 | 400 | No | Contains multiple records, including Kural 697; begins mid-record. |
+| 8 | Fixed | GitHub Thirukkural JSON | 220 | 400 | No | Contains multiple records, including Kurals 701 and 702; incomplete boundaries. |
+| 9 | Fixed | GitHub Thirukkural JSON | 256 | 69 | No | Begins partway through a record and Kural 812. |
+| 10 | Fixed | GitHub Thirukkural JSON | 372 | 400 | No | Contains Kurals 1176 and 1177; text is cut at the chunk boundary. |
+
+### Answer-key question 1
+
+Question: "What is the first Kural and what does it mean?"
+
+| Strategy | Matching chunk | Page | Tokens | Observation |
+|---|---|---:|---:|---|
+| Structure | GitHub README | 1 | 205 | Complete Kural 1 JSON code block in the seeded sample. |
+| Fixed | GitHub Thirukkural JSON | 1 | 400 | Kural 1 is present, but the chunk continues into later records. |
+
+A separate read-only database search confirmed that fixed-strategy chunks on page 1 contain Kural 1. The five seeded fixed samples did not include that page.
+
+## 3. D11 - My decision
+
+- I choose the **structure** strategy.
+- The structure strategy preserves parent-child relationships and produced a complete Kural 1 code block in the inspected README sample.
+- Its median chunk size is 66 tokens and its P90 is 399 tokens.
+- The fixed strategy has a more uniform token distribution and no chunks above 400 tokens, but the inspected samples often start or end inside JSON records.
+- The structure strategy still has 148 chunks above 400 tokens and 653 chunks below 20 tokens. These are limitations to address in future improvements.
+
+**Chunk size:** 400 tokens, because this is the configured target and the structure strategy's P90 is 399 tokens. Larger structural blocks may exceed the target.
+
+## 4. One thing that went wrong today, and how I fixed it
+
+The guide referred to a `--spot` option, but the actual statistics script supports `--sample`. I checked the script's help output and used `--sample 5 --seed 11` to produce repeatable samples for both strategies.
+
+During spot checks, I also found chunks that begin or end inside JSON records. I recorded these as a limitation rather than claiming that the chunker had fixed them.
+
+**Result:** Both chunking strategies were evaluated across the 1,351-document corpus. Statistics, seeded samples, the answer-key comparison, and the strategy decision were recorded.
