@@ -1860,3 +1860,86 @@ The six P02 Catch-up Clinic questions are included below, along with four additi
 - It cannot predict future examination questions.
 - Missing commentary sources must be identified rather than invented.
 - External information must be distinguished from information retrieved from the corpus.
+
+
+# Day 11 - Step 4: Chunk Statistics and Strategy Decision
+
+## 1. Chunk statistics
+
+Statistics were collected from the Neon PostgreSQL corpus containing 1,351 documents.
+
+| Metric | Structure | Fixed |
+|---|---:|---:|
+| Documents | 1,351 | 1,351 |
+| Chunks | 4,728 | 4,395 |
+| Parent chunks | 2,104 | 0 |
+| Total tokens | 846,948 | 971,859 |
+| Minimum tokens | 2 | 13 |
+| P10 | 11 | 60 |
+| Median | 66 | 70 |
+| P90 | 399 | 400 |
+| Maximum | 727 | 400 |
+| Tiny chunks (<20 tokens) | 653 | 2 |
+| Over 400 tokens | 148 | 0 |
+| Duplicate hashes | 1,086 | 1,370 |
+
+### Token histogram
+
+Buckets: 0-50, 50-100, 100-200, 200-300, 300-400, 400-600, 600-1000, and above 1000 tokens.
+
+| Bucket | Structure | Fixed |
+|---|---:|---:|
+| 0-50 | 1,209 | 5 |
+| 50-100 | 1,424 | 2,326 |
+| 100-200 | 203 | 10 |
+| 200-300 | 238 | 8 |
+| 300-400 | 1,190 | 23 |
+| 400-600 | 424 | 2,023 |
+| 600-1000 | 40 | 0 |
+| Above 1000 | 0 | 0 |
+
+## 2. Seeded spot checks
+
+Five chunks per strategy were inspected using seed 11.
+
+| # | Strategy | Document (short title) | Page | Tokens | Makes sense alone? | Observation |
+|---:|---|---|---:|---:|---|---|
+| 1 | Structure | GitHub Thirukkural JSON | 20 | 373 | No | Starts inside a JSON record; contains multiple Kural entries. |
+| 2 | Structure | GitHub Thirukkural JSON | 22 | 547 | No | Multiple records; exceeds the 400-token target. |
+| 3 | Structure | GitHub Thirukkural JSON | 73 | 397 | No | Starts inside a JSON object and contains multiple entries. |
+| 4 | Structure | GitHub Thirukkural JSON | 231 | 350 | No | JSON fragment containing Kural 734; incomplete boundaries. |
+| 5 | Structure | GitHub README | 1 | 205 | Yes | Complete JSON code block for Kural 1, with its meanings and translation. |
+| 6 | Fixed | GitHub Thirukkural JSON | 68 | 68 | No | Starts partway through an explanation. |
+| 7 | Fixed | GitHub Thirukkural JSON | 219 | 400 | No | Contains multiple records, including Kural 697; begins mid-record. |
+| 8 | Fixed | GitHub Thirukkural JSON | 220 | 400 | No | Contains multiple records, including Kurals 701 and 702; incomplete boundaries. |
+| 9 | Fixed | GitHub Thirukkural JSON | 256 | 69 | No | Begins partway through a record and Kural 812. |
+| 10 | Fixed | GitHub Thirukkural JSON | 372 | 400 | No | Contains Kurals 1176 and 1177; text is cut at the chunk boundary. |
+
+### Answer-key question 1
+
+Question: "What is the first Kural and what does it mean?"
+
+| Strategy | Matching chunk | Page | Tokens | Observation |
+|---|---|---:|---:|---|
+| Structure | GitHub README | 1 | 205 | Complete Kural 1 JSON code block in the seeded sample. |
+| Fixed | GitHub Thirukkural JSON | 1 | 400 | Kural 1 is present, but the chunk continues into later records. |
+
+A separate read-only database search confirmed that fixed-strategy chunks on page 1 contain Kural 1. The five seeded fixed samples did not include that page.
+
+## 3. D11 - My decision
+
+- I choose the **structure** strategy.
+- The structure strategy preserves parent-child relationships and produced a complete Kural 1 code block in the inspected README sample.
+- Its median chunk size is 66 tokens and its P90 is 399 tokens.
+- The fixed strategy has a more uniform token distribution and no chunks above 400 tokens, but the inspected samples often start or end inside JSON records.
+- The structure strategy still has 148 chunks above 400 tokens and 653 chunks below 20 tokens. These are limitations to address in future improvements.
+
+**Chunk size:** 400 tokens, because this is the configured target and the structure strategy's P90 is 399 tokens. Larger structural blocks may exceed the target.
+
+## 4. One thing that went wrong today, and how I fixed it
+
+The guide referred to a `--spot` option, but the actual statistics script supports `--sample`. I checked the script's help output and used `--sample 5 --seed 11` to produce repeatable samples for both strategies.
+
+During spot checks, I also found chunks that begin or end inside JSON records. I recorded these as a limitation rather than claiming that the chunker had fixed them.
+
+**Result:** Both chunking strategies were evaluated across the 1,351-document corpus. Statistics, seeded samples, the answer-key comparison, and the strategy decision were recorded.
