@@ -6,8 +6,10 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from kuralgpt.config import get_settings
+from kuralgpt.ingest.chunk import chunk_pages
 from kuralgpt.ingest.parse import ParsedDoc, ParseError
-from kuralgpt.models import Document, Page, ParseFailure
+from kuralgpt.models import Chunk, Document, Page, ParseFailure
 
 
 def _file_sha256(path: Path) -> str:
@@ -24,13 +26,62 @@ def _file_sha256(path: Path) -> str:
     return sha256.hexdigest()
 
 
+def _store_chunks(session: Session, document: Document, parsed: ParsedDoc) -> None:
+    """Generate and save parent and child chunks for a document."""
+    settings = get_settings()
+
+    pages = [(page.page_no, page.text, page.headings) for page in parsed.pages]
+
+    pieces = chunk_pages(
+        pages,
+        strategy=settings.chunk_strategy,
+        max_tokens=settings.chunk_tokens,
+        overlap=settings.chunk_overlap,
+    )
+
+    parent_ids: dict[int, int] = {}
+
+    for piece in pieces:
+        parent_id = None
+
+        if piece.parent is not None:
+            parent_id = parent_ids.get(piece.parent)
+
+            if parent_id is None:
+                raise ValueError(
+                    f"Parent chunk ordinal {piece.parent} was not saved "
+                    f"before child chunk {piece.ordinal}"
+                )
+
+        chunk = Chunk(
+            document_id=document.id,
+            parent_id=parent_id,
+            strategy=settings.chunk_strategy,
+            ordinal=piece.ordinal,
+            kind=piece.kind,
+            page_no=piece.page_no,
+            page_end=piece.page_end,
+            headings=piece.headings,
+            metadata_={},
+            tokens=piece.tokens,
+            sha256=piece.sha256,
+            text=piece.text,
+        )
+
+        session.add(chunk)
+        session.flush()
+
+        if piece.kind == "parent":
+            parent_ids[piece.ordinal] = chunk.id
+
+
 def store_parsed_document(
     session: Session,
     path: Path,
     parsed: ParsedDoc,
     source_url: str | None = None,
 ) -> Document:
-    """Save a parsed document and its pages to the database."""
+    """Save a parsed document, its pages, and its chunks."""
     path = Path(path)
     file_hash = _file_sha256(path)
     external_id = f"raw:{hashlib.sha256(path.resolve().as_posix().encode('utf-8')).hexdigest()}"
@@ -63,6 +114,10 @@ def store_parsed_document(
         document.sha256 = file_hash
         document.metadata_ = metadata
 
+        session.query(Chunk).filter(Chunk.document_id == document.id).delete(
+            synchronize_session=False
+        )
+
         session.query(Page).filter(Page.document_id == document.id).delete(
             synchronize_session=False
         )
@@ -78,6 +133,10 @@ def store_parsed_document(
                 headings=parsed_page.headings,
             )
         )
+
+    session.flush()
+
+    _store_chunks(session, document, parsed)
 
     # A successful retry clears the previous failure.
     failure = session.scalar(select(ParseFailure).where(ParseFailure.path == str(path)))
