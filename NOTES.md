@@ -1943,3 +1943,115 @@ The guide referred to a `--spot` option, but the actual statistics script suppor
 During spot checks, I also found chunks that begin or end inside JSON records. I recorded these as a limitation rather than claiming that the chunker had fixed them.
 
 **Result:** Both chunking strategies were evaluated across the 1,351-document corpus. Statistics, seeded samples, the answer-key comparison, and the strategy decision were recorded.
+
+
+## D11 Stretch Task 1 - Chunk Size Experiment
+
+Compared structure chunking at 250 tokens and 400 tokens across 1,351 documents.
+
+### Results
+
+| Metric | 250 tokens | 400 tokens |
+|---|---:|---:|
+| Documents | 1,351 | 1,351 |
+| Chunks | 5,798 | 4,728 |
+| Median tokens | 92 | 66 |
+| P90 tokens | 250 | 399 |
+| Tiny chunks (<20) | 807 | 653 |
+| Over configured limit | 254 | 148 |
+| Duplicate hashes | 1,568 | 1,086 |
+
+Note: Over-limit counts use each configuration's respective threshold: greater than 250 or greater than 400 tokens.
+
+### Decision
+
+I compared both configurations and decided to retain the 400-token target.
+
+- It produced 1,070 fewer chunks.
+- It produced fewer tiny chunks.
+- It had fewer duplicate hashes.
+- Its P90 was 399 tokens, close to the configured 400-token target.
+- The 250-token configuration reduced P90 but increased the number of chunks and tiny chunks.
+
+The maximum chunk size was 727 tokens in both configurations, showing that some structure-based chunks can exceed the configured target.
+
+### Final restoration
+
+After the experiment, I rebuilt the structure chunks using 400 tokens.
+
+- Documents processed: 1,351
+- Chunks created: 4,728
+- Rebuild time: 3,123.2 seconds
+- Final statistics verified against the original 400-token baseline.
+
+**Final choice: Structure chunking with a 400-token target.**
+
+## D11 Stretch Task 2 - Worst Document Investigation
+
+### Top documents by structure chunk count
+
+| Document | Structure chunks |
+|---|---:|
+| Thirukkural JSON (document 1901) | 926 |
+| Thirukkural JSON (document 1880) | 926 |
+| Project Madurai pmuni0016 (Naladiyar) | 808 |
+| Project Madurai pmuni0024 | 193 |
+| Project Madurai pmuni0036 | 83 |
+
+### Investigation
+
+- Documents 1901 and 1880 have the same source URL, SHA-256 hash, page count (421), and structure chunk count (926).
+- Their inspected chunk samples are identical. They represent duplicate ingestion of the same Thirukkural JSON content.
+- Document 1884 is a Naladiyar text from Project Madurai. It contains Tamil ethical verses and has 808 structure chunks across 21 pages.
+
+### Decision
+
+- Retain one canonical copy of the Thirukkural JSON source because its couplets, translations, transliterations, and explanations are directly relevant to KuralGPT.
+- Flag the second identical record for deduplication. No document was deleted during this investigation.
+- Keep Naladiyar outside the core corpus for now because the current product scope is a Thirukkural companion. It may be considered later as a separate supplementary collection.
+
+### Conclusion
+
+The largest chunk count was caused partly by duplicate ingestion, not simply by an unusually large useful document. Duplicate-source handling should be investigated separately to avoid indexing identical content twice.
+
+
+## D11 Stretch Task 3 - Table Question Investigation
+
+### Example question
+What is the Kural number associated with the verse beginning "Nandri oruvarukku seidhakkaal..."?
+
+**Answer:** Kural 1.
+
+### Chunk inspection
+- Inspected the structure table chunks and matching fixed chunks.
+- Found 26 fixed chunks across the inspected table pages.
+- 4 chunks contained likely header labels.
+- 22 chunks did not contain those labels.
+
+### Important observation
+The 22 chunks without header labels are not necessarily cases where fixed chunking lost the header. The inspected Project Madurai Tamil tables did not contain a separate column-header row in the extracted source.
+
+The verse and its Kural number appeared together in the inspected fixed chunks. However, the column meaning was not always explicitly available in the chunk.
+
+### Conclusion
+Fixed chunking can preserve a table row while leaving out the context needed to understand its columns. Table-based questions may therefore need additional table-header or metadata context.
+
+**Note:** This was a spot-check of 26 chunks, not a corpus-wide header-loss rate.
+
+
+## D11 Stretch Task 4 - Semantic Chunking (Design Decision)
+
+### What is semantic chunking?
+- Fixed chunking splits text using a token limit, such as 400 tokens.
+- Semantic chunking groups text based on meaning and topic boundaries.
+- Embeddings help identify relationships between sentences and paragraphs.
+
+### Why it was not implemented today
+- Semantic chunking requires embedding text to understand its meaning.
+- Generating embeddings across the corpus can involve additional API usage, processing time, and cost.
+- The upcoming embeddings task will provide the capability needed to explore semantic chunking.
+
+### Decision
+Keep structure-based chunking with a 400-token target for now. Revisit semantic chunking after the embedding pipeline is available.
+
+- Tomorrow's provided embedding capability will let us explore semantic chunking without needing to pay separately for an embedding service, assuming the provided setup has no additional per-page API charge.
