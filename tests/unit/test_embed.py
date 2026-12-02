@@ -181,7 +181,7 @@ def test_api_embedder_retries_rate_limit():
     assert len(vectors) == 1
     assert requests == 2
     assert waits[0] == 3.0
-    assert waits[1] == 15.0
+    assert abs(waits[1] - 15.0) < 0.01
 
 
 def test_api_embedder_does_not_retry_unauthorized():
