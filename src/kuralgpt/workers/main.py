@@ -8,6 +8,7 @@ from arq.connections import RedisSettings
 from kuralgpt.config import get_settings
 from kuralgpt.db.llm_calls import record_call
 from kuralgpt.db.session import get_session_factory
+from kuralgpt.ingest.embed import TokenPace, build_embedder
 from kuralgpt.ingest.fetch import Fetcher
 from kuralgpt.llm.gateway import build_gateway
 from kuralgpt.workers.ingest import ingest_document
@@ -26,6 +27,8 @@ async def startup(ctx: dict) -> None:
     ctx["gateway"] = build_gateway(settings, recorder=record_call)
     ctx["async_session_factory"] = get_session_factory()
     ctx["fetcher"] = fetcher
+    ctx["embedder"] = build_embedder(settings)
+    ctx["embed_pace"] = TokenPace(settings.embed_tpm)
     ctx["ingest_semaphore"] = asyncio.Semaphore(settings.ingest_concurrency)
     ctx["pace_lock"] = asyncio.Lock()
     ctx["last_llm_call"] = 0.0
@@ -36,9 +39,16 @@ async def startup(ctx: dict) -> None:
 async def shutdown(ctx: dict) -> None:
     """Close shared resources when the worker stops."""
     fetcher = ctx.get("fetcher")
+    embedder = ctx.get("embedder")
 
-    if fetcher is not None:
-        await fetcher.__aexit__(None, None, None)
+    try:
+        if fetcher is not None:
+            await fetcher.__aexit__(None, None, None)
+    finally:
+        if embedder is not None:
+            close = getattr(embedder, "aclose", None)
+            if close is not None:
+                await close()
 
     logger.info("KuralGPT ingestion worker stopped.")
 

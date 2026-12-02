@@ -165,6 +165,7 @@ async def test_worker_keeps_chunks_when_metadata_extraction_fails(
         "settings": SimpleNamespace(
             manifest_file=tmp_path / "manifest.jsonl",
             ingest_rpm=12.0,
+            ingest_max_tries=3,
             chunk_strategy="structure",
             chunk_tokens=400,
             chunk_overlap=60,
@@ -224,3 +225,109 @@ async def test_worker_keeps_chunks_when_metadata_extraction_fails(
         assert any("PostgreSQL content" in chunk.text for chunk in chunks)
         assert item is not None
         assert item.status == "failed"
+
+
+async def test_worker_skips_completed_item(clean_database):
+    """A duplicate worker delivery must not process a completed item."""
+    import uuid
+
+    from sqlalchemy import select
+
+    from kuralgpt.db.ingest_jobs import create_job
+    from kuralgpt.db.session import get_session_factory
+    from kuralgpt.models import IngestItem
+    from kuralgpt.workers.ingest import ingest_document
+
+    session_factory = get_session_factory()
+    job_id = uuid.uuid4().hex
+
+    async with session_factory() as session:
+        await create_job(
+            session,
+            job_id,
+            [{"url": "https://example.com/already-done.pdf"}],
+        )
+        result = await session.execute(select(IngestItem).where(IngestItem.job_id == job_id))
+        item = result.scalar_one()
+        item.status = "completed"
+        await session.commit()
+        item_id = item.id
+
+    import asyncio
+    from types import SimpleNamespace
+
+    ctx = {
+        "settings": SimpleNamespace(ingest_max_tries=3),
+        "async_session_factory": session_factory,
+        "ingest_semaphore": asyncio.Semaphore(1),
+    }
+    result = await ingest_document(ctx, item_id)
+
+    assert result == {
+        "item_id": item_id,
+        "status": "completed",
+        "skipped": True,
+    }
+
+
+async def test_worker_requeues_item_after_temporary_fetch_failure(clean_database):
+    """Temporary download failures should be requeued for ARQ retry."""
+    import asyncio
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from arq import Retry
+    from sqlalchemy import select
+
+    from kuralgpt.db.ingest_jobs import create_job
+    from kuralgpt.db.session import get_session_factory
+    from kuralgpt.models import IngestItem
+    from kuralgpt.workers.ingest import ingest_document
+
+    session_factory = get_session_factory()
+    job_id = uuid.uuid4().hex
+
+    async with session_factory() as session:
+        await create_job(
+            session,
+            job_id,
+            [{"url": "https://example.com/temporary.pdf"}],
+        )
+        result = await session.execute(select(IngestItem).where(IngestItem.job_id == job_id))
+        item_id = result.scalar_one().id
+
+    fetcher = SimpleNamespace(
+        fetch_one=AsyncMock(
+            return_value=SimpleNamespace(
+                status="retry",
+                error="Temporary HTTP 503 error",
+                path=None,
+                http_status=503,
+            )
+        )
+    )
+
+    ctx = {
+        "settings": SimpleNamespace(
+            manifest_file="manifest.jsonl",
+            ingest_max_tries=3,
+        ),
+        "async_session_factory": session_factory,
+        "ingest_semaphore": asyncio.Semaphore(1),
+        "fetcher": fetcher,
+        "job_try": 1,
+    }
+
+    with pytest.raises(Retry):
+        await ingest_document(ctx, item_id)
+
+    async with session_factory() as session:
+        item = await session.get(IngestItem, item_id)
+
+        assert item is not None
+        assert item.status == "queued"
+        assert item.attempts == 1
+        assert "Temporary HTTP 503 error" in item.error
+
+    fetcher.fetch_one.assert_awaited_once()
