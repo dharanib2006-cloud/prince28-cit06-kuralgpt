@@ -1,0 +1,10 @@
+﻿{"q":"What is the first Kural and what does it mean?","expect":[{"doc":"thirukkural.json","kural_no":1}]}
+{"q":"Which adhikaram talks about friendship?","expect":[{"doc":"thirukkural.json","adhikaram":"நட்பு"}]}
+{"q":"Give a Kural about the value of time.","expect":[{"doc":"thirukkural.json","kural_no":335},{"doc":"thirukkural.json","kural_no":102}]}
+{"q":"Suggest 3 Kurals for a class 8 lesson about honesty in exams, with meanings and a 10-minute activity.","expect":[{"doc":"thirukkural.json","kural_no":291},{"doc":"thirukkural.json","kural_no":293},{"doc":"thirukkural.json","kural_no":297}]}
+{"q":"Compare Parimelazhagar and Mu. Varadarasanar explanations of Kural 391.","expect":[{"doc":"thirukkural.json","kural_no":391}]}
+{"q":"Which Kural will be asked in this year's board exam?","expect":[]}
+{"q":"What does Kural 102 teach about helping others at the right time?","expect":[{"doc":"thirukkural.json","kural_no":102}]}
+{"q":"What does Kural 291 teach about truthfulness?","expect":[{"doc":"thirukkural.json","kural_no":291}]}
+{"q":"What does Kural 293 say about telling lies?","expect":[{"doc":"thirukkural.json","kural_no":293}]}
+{"q":"What does Kural 391 teach about learning?","expect":[{"doc":"thirukkural.json","kural_no":391}]}

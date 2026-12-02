@@ -331,3 +331,134 @@ async def test_worker_requeues_item_after_temporary_fetch_failure(clean_database
         assert "Temporary HTTP 503 error" in item.error
 
     fetcher.fetch_one.assert_awaited_once()
+
+
+async def test_worker_embeds_chunks_after_successful_ingestion(
+    clean_database,
+    tmp_path,
+    monkeypatch,
+):
+    """Verify successful ingestion embeds and caches the document's chunks."""
+    import asyncio
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from sqlalchemy import func, select
+
+    from kuralgpt.db.ingest_jobs import create_job
+    from kuralgpt.db.session import get_session_factory
+    from kuralgpt.ingest.embed import FakeEmbedder
+    from kuralgpt.models import Document, EmbeddingCache, IngestItem, Page
+    from kuralgpt.workers import ingest
+
+    session_factory = get_session_factory()
+    local_file = tmp_path / "embedding-worker-test.pdf"
+    local_file.write_bytes(b"embedding worker integration test")
+
+    unique_text = f"Unique embedding integration content {uuid.uuid4().hex}"
+
+    async with session_factory() as session:
+        document = Document(
+            external_id=f"embedding-worker-{uuid.uuid4().hex}",
+            title="Embedding Worker Integration Test",
+            doc_type="pdf",
+            sha256=uuid.uuid4().hex * 2,
+            metadata_={"source": "integration-test"},
+        )
+        document.pages.append(
+            Page(
+                page_no=1,
+                text=unique_text,
+                headings=["Embedding Test"],
+            )
+        )
+        session.add(document)
+        await session.commit()
+        await session.refresh(document)
+        document_id = document.id
+
+        job = await create_job(
+            session,
+            uuid.uuid4().hex,
+            [{"path": str(local_file)}],
+        )
+        result = await session.execute(select(IngestItem).where(IngestItem.job_id == job.id))
+        item_id = result.scalar_one().id
+
+    embedder = FakeEmbedder(dims=8)
+
+    ctx = {
+        "settings": SimpleNamespace(
+            manifest_file=tmp_path / "manifest.jsonl",
+            ingest_rpm=12.0,
+            ingest_max_tries=3,
+            chunk_strategy="structure",
+            chunk_tokens=400,
+            chunk_overlap=60,
+        ),
+        "async_session_factory": session_factory,
+        "gateway": object(),
+        "ingest_semaphore": asyncio.Semaphore(1),
+        "pace_lock": asyncio.Lock(),
+        "last_llm_call": 0.0,
+        "job_try": 1,
+        "embedder": embedder,
+    }
+
+    monkeypatch.setattr(
+        ingest,
+        "parse_file",
+        lambda path: SimpleNamespace(
+            pages=[SimpleNamespace(text=unique_text)],
+            title="Embedding Worker Integration Test",
+        ),
+    )
+    monkeypatch.setattr(
+        ingest,
+        "_store_document",
+        lambda *args: document_id,
+    )
+    monkeypatch.setattr(
+        ingest,
+        "get_document",
+        lambda document_id: SimpleNamespace(id=document_id),
+    )
+    monkeypatch.setattr(
+        ingest,
+        "document_text",
+        lambda document: unique_text,
+    )
+    monkeypatch.setattr(ingest, "load_prompt", lambda *args: "Test prompt")
+    monkeypatch.setattr(ingest, "_wait_for_llm_slot", AsyncMock())
+    monkeypatch.setattr(ingest, "_refresh_chunk_metadata", AsyncMock())
+    monkeypatch.setattr(
+        ingest,
+        "extract",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                metadata={},
+                error=None,
+            )
+        ),
+    )
+    monkeypatch.setattr(ingest, "save", lambda *args: None)
+
+    result = await ingest.ingest_document(ctx, item_id)
+
+    assert result["status"] == "completed"
+    assert result["document_id"] == document_id
+
+    async with session_factory() as session:
+        saved_embeddings = await session.scalar(
+            select(func.count())
+            .select_from(EmbeddingCache)
+            .where(
+                EmbeddingCache.model == embedder.model,
+                EmbeddingCache.dims == embedder.dims,
+            )
+        )
+
+        assert saved_embeddings > 0
+
+    assert embedder.calls > 0

@@ -264,7 +264,7 @@ async def embed_chunks(
 
     for start in range(0, len(todo), batch):
         group = todo[start : start + batch]
-        size = sum(max(1, len(text) // 4) for _, text in group)
+        size = sum(max(1, len(text)) for _, text in group)
         if pace:
             await pace.wait(size)
 
