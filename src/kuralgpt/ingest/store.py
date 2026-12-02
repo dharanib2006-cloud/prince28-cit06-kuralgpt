@@ -84,9 +84,19 @@ def store_parsed_document(
     """Save a parsed document, its pages, and its chunks."""
     path = Path(path)
     file_hash = _file_sha256(path)
-    external_id = f"raw:{hashlib.sha256(path.resolve().as_posix().encode('utf-8')).hexdigest()}"
+    # Content-based identity makes retries and repeated downloads idempotent.
+    external_id = f"raw:{file_hash}"
 
     document = session.scalar(select(Document).where(Document.external_id == external_id))
+
+    if document is not None:
+        # The same content is already stored; preserve its pages and chunks.
+        failure = session.scalar(select(ParseFailure).where(ParseFailure.path == str(path)))
+        if failure is not None:
+            session.delete(failure)
+
+        session.flush()
+        return document
 
     metadata = {
         "path": str(path),
@@ -96,33 +106,16 @@ def store_parsed_document(
         "scanned_pages": parsed.scanned_pages,
     }
 
-    if document is None:
-        document = Document(
-            external_id=external_id,
-            title=parsed.title,
-            source_url=source_url,
-            doc_type=parsed.kind,
-            sha256=file_hash,
-            metadata_=metadata,
-        )
-        session.add(document)
-        session.flush()
-    else:
-        document.title = parsed.title
-        document.source_url = source_url
-        document.doc_type = parsed.kind
-        document.sha256 = file_hash
-        document.metadata_ = metadata
-
-        session.query(Chunk).filter(Chunk.document_id == document.id).delete(
-            synchronize_session=False
-        )
-
-        session.query(Page).filter(Page.document_id == document.id).delete(
-            synchronize_session=False
-        )
-
-        session.flush()
+    document = Document(
+        external_id=external_id,
+        title=parsed.title,
+        source_url=source_url,
+        doc_type=parsed.kind,
+        sha256=file_hash,
+        metadata_=metadata,
+    )
+    session.add(document)
+    session.flush()
 
     for parsed_page in parsed.pages:
         session.add(

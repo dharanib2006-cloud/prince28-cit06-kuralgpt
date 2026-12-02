@@ -78,3 +78,43 @@ Actual storage consumption also depends on:
 These measurements represent database usage at the time of checking. Storage consumption may increase as more documents are processed and the project grows.
 
 **Final observation:** The current database storage is sufficient for the project's present data. Actual capacity should be monitored as corpus extraction, metadata storage and future vector integration progress.
+
+<!-- vectors:start -->
+## Vector Capacity Estimate
+
+- Chunk strategy: `structure`
+- Current embedding model: `gemini-embedding-001`
+- Current dimensions: **768**
+- Current corpus documents: **1,351**
+- Current parsed pages represented by chunks: **2,374**
+- Current non-parent chunks: **4,728**
+- Measured non-parent chunks per page: **1.99**
+- Current unique embeddable texts / vectors: **3,642**
+- Current chunk tokens: **846,948**
+- Full-corpus planning target: **3,000 pages**
+- Projected non-parent chunks: **5,975**
+- Projected unique vectors: **4,602**
+- Projected tokens: **1,070,280**
+
+### Estimated vector and index memory
+
+Raw vector storage uses 4 bytes per number (float32). Allow approximately the same amount again for the index.
+
+| Dimensions | Current vectors | Current + index | Target vectors | Target + index |
+|---:|---:|---:|---:|---:|
+| 768 | 11.19 MB | 22.38 MB | 14.14 MB | 28.28 MB |
+| 3,072 | 44.75 MB | 89.50 MB | 56.55 MB | 113.10 MB |
+| 256 | 3.73 MB | 7.46 MB | 4.71 MB | 9.42 MB |
+
+### Embedding everything once - estimated list price
+
+- Price assumption: **$0.15 per million tokens** for `gemini-embedding-001` (trainer reference dated 22 November 2026).
+- USD-to-INR conversion: **$1 = INR 95**, from project settings.
+- Current corpus: 846,948 tokens = **$0.13 (INR 12.07)**.
+- 3,000-page target: 1,070,280 tokens = **$0.16 (INR 15.25)**.
+
+These are estimated one-time embedding costs, not actual billing amounts.
+
+> Storage estimates use unique embeddable vectors and raw float32 values. The index allowance is an approximate additional amount equal to raw vector storage; actual index size depends on the index type and configuration. Database row, metadata and replication overhead are not included. The target projection uses the measured current corpus page-to-chunk ratio.
+
+<!-- vectors:end -->

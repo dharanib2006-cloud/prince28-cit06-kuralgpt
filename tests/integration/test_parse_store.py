@@ -34,36 +34,55 @@ def test_store_parsed_document(clean_database, tmp_path):
         engine.dispose()
 
 
-def test_store_same_document_twice_without_duplicates(clean_database, tmp_path):
+def test_changed_content_creates_new_document(clean_database, tmp_path):
     path = tmp_path / "repeat.txt"
     path.write_text("Original content.", encoding="utf-8")
 
     engine = create_engine(clean_database)
     try:
         with Session(engine) as session:
-            first_parsed = parse_file(path)
-            first = store_parsed_document(session, path, first_parsed)
+            first = store_parsed_document(session, path, parse_file(path))
             session.commit()
-
-            document_id = first.id
 
             path.write_text("Updated content.", encoding="utf-8")
-            second_parsed = parse_file(path)
-            second = store_parsed_document(session, path, second_parsed)
+            second = store_parsed_document(session, path, parse_file(path))
             session.commit()
 
-            assert second.id == document_id
+            assert second.id != first.id
+            assert second.sha256 != first.sha256
+
+            document_count = session.scalar(select(func.count()).select_from(Document))
+            assert document_count == 2
+    finally:
+        engine.dispose()
+
+
+def test_same_content_reuses_document_without_duplicate_pages(clean_database, tmp_path):
+    path = tmp_path / "repeat.txt"
+    path.write_text("Original content.", encoding="utf-8")
+
+    engine = create_engine(clean_database)
+    try:
+        with Session(engine) as session:
+            first = store_parsed_document(session, path, parse_file(path))
+            session.commit()
+
+            first_page_count = session.scalar(
+                select(func.count()).select_from(Page).where(Page.document_id == first.id)
+            )
+
+            second = store_parsed_document(session, path, parse_file(path))
+            session.commit()
+
+            assert second.id == first.id
 
             document_count = session.scalar(select(func.count()).select_from(Document))
             page_count = session.scalar(
-                select(func.count()).select_from(Page).where(Page.document_id == document_id)
+                select(func.count()).select_from(Page).where(Page.document_id == first.id)
             )
 
-            saved_page = session.scalar(select(Page).where(Page.document_id == document_id))
-
             assert document_count == 1
-            assert page_count == len(second_parsed.pages)
-            assert "Updated content." in saved_page.text
+            assert page_count == first_page_count
     finally:
         engine.dispose()
 

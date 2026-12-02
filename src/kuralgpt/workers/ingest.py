@@ -6,15 +6,27 @@ import logging
 from pathlib import Path
 from urllib.parse import urlparse
 
+from arq import Retry
+
 from kuralgpt.database import get_session_factory as get_sync_session_factory
 from kuralgpt.db.chunks import ChunkRepository
 from kuralgpt.db.session import get_session_factory as get_async_session_factory
 from kuralgpt.ingest.chunk import chunk_pages
+from kuralgpt.ingest.embed import EmbeddingError, embed_chunks
 from kuralgpt.ingest.parse import ParseError, parse_file
 from kuralgpt.ingest.store import record_parse_failure, store_parsed_document
 from kuralgpt.llm.extract import document_text, extract, get_document, save
 from kuralgpt.llm.prompts import load_prompt
 from kuralgpt.models import Document, IngestItem
+
+
+class PermanentIngestError(Exception):
+    """An ingestion error that should not be retried."""
+
+
+class TransientIngestError(Exception):
+    """An ingestion error that may succeed on retry."""
+
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +45,7 @@ def plan(
         return []
 
     selected = []
+    seen_ids = set(known_ids)
     source_filter = source.strip().casefold()
 
     for record in manifest.records():
@@ -63,13 +76,24 @@ def plan(
         if local_path is None:
             local_path = Path("data/raw") / Path(relative_path).name
 
-        external_id = (
-            "raw:" + hashlib.sha256(local_path.resolve().as_posix().encode("utf-8")).hexdigest()
-        )
+        content_hash = record.get("sha256")
 
-        if external_id in known_ids:
+        if not content_hash:
+            if not local_path.is_file():
+                continue
+
+            digest = hashlib.sha256()
+            with local_path.open("rb") as file:
+                for block in iter(lambda: file.read(1024 * 1024), b""):
+                    digest.update(block)
+            content_hash = digest.hexdigest()
+
+        external_id = f"raw:{content_hash}"
+
+        if external_id in seen_ids:
             continue
 
+        seen_ids.add(external_id)
         selected.append(record)
 
         if len(selected) >= limit:
@@ -181,6 +205,29 @@ async def _chunk_document(document_id: int, settings) -> int:
         return await repository.replace(document, strategy, pieces)
 
 
+async def _embed_document(ctx: dict, document_id: int) -> dict[str, int]:
+    """Embed missing chunks belonging to one document."""
+    embedder = ctx.get("embedder")
+
+    if embedder is None:
+        logger.info(
+            "Skipping embeddings for document %s: no embedder is configured.",
+            document_id,
+        )
+        return {"embedded": 0, "tokens": 0, "batches": 0}
+
+    async_session_factory = ctx["async_session_factory"]
+
+    async with async_session_factory() as session:
+        return await embed_chunks(
+            session,
+            embedder,
+            ctx["settings"].chunk_strategy,
+            pace=ctx.get("embed_pace"),
+            document_id=document_id,
+        )
+
+
 async def _refresh_chunk_metadata(document_id: int) -> None:
     """Copy newly extracted document metadata into its existing chunks."""
     async with get_async_session_factory()() as session:
@@ -227,6 +274,14 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
                 if item is None:
                     raise ValueError(f"Ingestion item {item_id} was not found.")
 
+                if item.status not in {"queued", "processing"}:
+                    logger.info(
+                        "Skipping ingestion item %s with status %s",
+                        item_id,
+                        item.status,
+                    )
+                    return {"item_id": item_id, "status": item.status, "skipped": True}
+
                 record = dict(item.record)
 
             await _update_item(
@@ -250,7 +305,18 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
                 result = await fetcher.fetch_one(source_url, source)
 
                 if result.status != "completed" or result.path is None:
-                    raise RuntimeError(result.error or f"Download failed: {result.status}")
+                    message = result.error or f"Download failed: {result.status}"
+
+                    if result.status == "retry":
+                        raise TransientIngestError(message)
+
+                    if result.status == "failed" and (
+                        result.http_status in {408, 425, 429, 500, 502, 503, 504}
+                        or "Network error" in message
+                    ):
+                        raise TransientIngestError(message)
+
+                    raise PermanentIngestError(message)
 
                 fetcher.manifest.append(result, fetcher.root)
                 path = Path(result.path)
@@ -325,6 +391,21 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
 
             await _refresh_chunk_metadata(document_id)
 
+            try:
+                embedding_counts = await _embed_document(ctx, document_id)
+            except EmbeddingError as error:
+                if error.status in {400, 401, 403, 404}:
+                    raise PermanentIngestError(str(error)) from error
+                raise TransientIngestError(str(error)) from error
+
+            logger.info(
+                "Embedded document %s: %s chunks, %s tokens, %s batches",
+                document_id,
+                embedding_counts["embedded"],
+                embedding_counts["tokens"],
+                embedding_counts["batches"],
+            )
+
             await _update_item(
                 session_factory,
                 item_id,
@@ -368,8 +449,35 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
             raise
 
         except Exception as error:
-            logger.exception("Ingestion item %s failed", item_id)
+            max_tries = int(settings.ingest_max_tries)
+            permanent = isinstance(error, (PermanentIngestError, ValueError, ParseError))
+            final_attempt = attempts >= max_tries
+            should_retry = not permanent and not final_attempt
 
+            if should_retry:
+                logger.warning(
+                    "Ingestion item %s failed temporarily on attempt %s/%s: %s",
+                    item_id,
+                    attempts,
+                    max_tries,
+                    error,
+                )
+                try:
+                    await _update_item(
+                        session_factory,
+                        item_id,
+                        status="queued",
+                        attempts=attempts,
+                        error=str(error)[:2000],
+                        pages=pages_count,
+                    )
+                except Exception:
+                    logger.exception("Could not requeue ingestion item %s", item_id)
+                    raise
+
+                raise Retry(defer=min(attempts * 30, 300)) from error
+
+            logger.exception("Ingestion item %s failed permanently", item_id)
             try:
                 await _update_item(
                     session_factory,
@@ -384,5 +492,4 @@ async def ingest_document(ctx: dict, item_id: int) -> dict:
                     "Could not update failed status for item %s",
                     item_id,
                 )
-
             raise

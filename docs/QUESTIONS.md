@@ -1,24 +1,23 @@
-# Teacher Discovery Questions
+﻿# Retrieval Evaluation Questions
 
-These questions will help us understand how Tamil teachers prepare value-education lessons using Thirukkural for students in classes 6-10.
+These 10 questions are used to evaluate whether KuralGPT retrieves the correct Thirukkural source and locator.
 
-1. How do you currently select a Thirukkural couplet for a daily value-education lesson?
+1. What is the first Kural and what does it mean?
 
-2. Which values or themes do you commonly teach to students, such as honesty, kindness, discipline, respect, and responsibility?
+2. Which adhikaram talks about friendship?
 
-3. How much time do you usually spend finding a suitable Thirukkural couplet and understanding its meaning?
+3. Give a Kural about the value of time.
 
-4. What information would you like to see along with a selected Kural (for example, Kural number, original couplet, simple Tamil meaning, English meaning, and related theme)?
+4. Suggest 3 Kurals for a class 8 lesson about honesty in exams, with meanings and a 10-minute activity.
 
-5. Would you prefer explanations written in simple Tamil that students in classes 6-10 can easily understand?
+5. Compare Parimelazhagar and Mu. Varadarasanar explanations of Kural 391.
 
 6. Which Kural will be asked in this year's board exam?
-   *This question cannot be reliably answered or predicted by KuralGPT.*
 
-7. Would examples from everyday school or student life help you explain the values in a Thirukkural couplet?
+7. What does Kural 102 teach about helping others at the right time?
 
-8. Would you like to search for Kurals using a value, a situation, or a keyword?
+8. What does Kural 291 teach about truthfulness?
 
-9. What difficulties do you face when using websites, books, or digital tools to find authentic Thirukkural couplets?
+9. What does Kural 293 say about telling lies?
 
-10. What features would make KuralGPT useful and easy to use during your daily lesson preparation?
+10. What does Kural 391 teach about learning?

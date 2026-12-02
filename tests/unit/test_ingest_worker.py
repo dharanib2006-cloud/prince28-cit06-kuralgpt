@@ -1,3 +1,4 @@
+import hashlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -28,6 +29,7 @@ def worker_context(tmp_path):
 
     item = SimpleNamespace(
         id=1,
+        status="queued",
         record={
             "url": "https://example.com/sample.pdf",
             "path": str(local_file),
@@ -42,6 +44,7 @@ def worker_context(tmp_path):
             "settings": SimpleNamespace(
                 manifest_file=tmp_path / "manifest.jsonl",
                 ingest_rpm=12.0,
+                ingest_max_tries=3,
             ),
             "async_session_factory": session_factory,
             "gateway": object(),
@@ -75,6 +78,11 @@ async def test_ingest_document_completes_successfully(
 
     monkeypatch.setattr(ingest, "_chunk_document", AsyncMock(return_value=1))
     monkeypatch.setattr(ingest, "_refresh_chunk_metadata", AsyncMock())
+    monkeypatch.setattr(
+        ingest,
+        "_embed_document",
+        AsyncMock(return_value={"embedded": 1, "tokens": 10, "batches": 1}),
+    )
 
     monkeypatch.setattr(
         ingest,
@@ -133,7 +141,7 @@ async def test_ingest_document_missing_item_raises(monkeypatch):
             return None
 
     ctx = {
-        "settings": SimpleNamespace(ingest_rpm=12.0),
+        "settings": SimpleNamespace(ingest_rpm=12.0, ingest_max_tries=3),
         "async_session_factory": lambda: MissingSession(None),
         "ingest_semaphore": __import__("asyncio").Semaphore(2),
     }
@@ -206,3 +214,71 @@ async def test_ingest_document_rejects_missing_metadata(
 
     with pytest.raises(ValueError, match="Invalid metadata"):
         await ingest.ingest_document(ctx, 1)
+
+
+def test_plan_skips_already_stored_content(tmp_path):
+    content = b"same document"
+    digest = hashlib.sha256(content).hexdigest()
+    local_file = tmp_path / "sample.pdf"
+    local_file.write_bytes(content)
+
+    manifest = SimpleNamespace(
+        path=tmp_path / "manifest.jsonl",
+        records=lambda: [
+            {
+                "status": "completed",
+                "url": "https://example.com/sample.pdf",
+                "path": str(local_file),
+                "sha256": digest,
+            }
+        ],
+    )
+
+    result = ingest.plan(manifest, {f"raw:{digest}"})
+
+    assert result == []
+
+
+def test_plan_selects_duplicate_content_only_once(tmp_path):
+    content = b"same document"
+    digest = hashlib.sha256(content).hexdigest()
+    first_file = tmp_path / "first.pdf"
+    second_file = tmp_path / "second.pdf"
+    first_file.write_bytes(content)
+    second_file.write_bytes(content)
+
+    records = [
+        {
+            "status": "completed",
+            "url": "https://example.com/first.pdf",
+            "path": str(first_file),
+            "sha256": digest,
+        },
+        {
+            "status": "completed",
+            "url": "https://example.org/second.pdf",
+            "path": str(second_file),
+            "sha256": digest,
+        },
+    ]
+
+    manifest = SimpleNamespace(
+        path=tmp_path / "manifest.jsonl",
+        records=lambda: records,
+    )
+
+    result = ingest.plan(manifest, set())
+
+    assert len(result) == 1
+    assert result[0]["url"] == "https://example.com/first.pdf"
+
+
+@pytest.mark.asyncio
+async def test_embed_document_skips_when_embedder_is_missing():
+    ctx = {
+        "settings": SimpleNamespace(chunk_strategy="structure"),
+    }
+
+    result = await ingest._embed_document(ctx, 42)
+
+    assert result == {"embedded": 0, "tokens": 0, "batches": 0}
