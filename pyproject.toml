@@ -12,6 +12,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.163.1",
     "httpx>=0.28.1",
+    "pgvector>=0.5.1",
     "protego>=0.7.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",

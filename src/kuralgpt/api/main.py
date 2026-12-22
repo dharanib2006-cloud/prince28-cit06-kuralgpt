@@ -15,10 +15,11 @@ from kuralgpt.api.errors import (
     validation_error_handler,
 )
 from kuralgpt.api.middleware import RequestContextMiddleware
-from kuralgpt.api.routes import chat, documents, health, ingest, llm, stats
+from kuralgpt.api.routes import chat, documents, health, ingest, llm, search, stats
 from kuralgpt.api.routes.chat import load_prompt
 from kuralgpt.config import Settings, get_settings
 from kuralgpt.db.session import get_engine
+from kuralgpt.ingest.embed import build_embedder
 from kuralgpt.logging_setup import configure_logging
 from kuralgpt.workers.main import WorkerSettings
 
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = get_engine()
         app.state.database_engine = engine
+        app.state.embedder = build_embedder(settings)
 
         app.state.system_prompt = load_prompt(
             settings.prompts_dir,
@@ -129,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(documents.router)
     app.include_router(stats.router)
+    app.include_router(search.router)
     app.include_router(chat.router, prefix="/v1")
     app.include_router(llm.router)
     app.include_router(ingest.router, prefix="/v1")

@@ -349,7 +349,7 @@ async def test_worker_embeds_chunks_after_successful_ingestion(
     from kuralgpt.db.ingest_jobs import create_job
     from kuralgpt.db.session import get_session_factory
     from kuralgpt.ingest.embed import FakeEmbedder
-    from kuralgpt.models import Document, EmbeddingCache, IngestItem, Page
+    from kuralgpt.models import Chunk, Document, EmbeddingCache, IngestItem, Page
     from kuralgpt.workers import ingest
 
     session_factory = get_session_factory()
@@ -386,7 +386,7 @@ async def test_worker_embeds_chunks_after_successful_ingestion(
         result = await session.execute(select(IngestItem).where(IngestItem.job_id == job.id))
         item_id = result.scalar_one().id
 
-    embedder = FakeEmbedder(dims=8)
+    embedder = FakeEmbedder(dims=768)
 
     ctx = {
         "settings": SimpleNamespace(
@@ -460,5 +460,16 @@ async def test_worker_embeds_chunks_after_successful_ingestion(
         )
 
         assert saved_embeddings > 0
+
+        indexed_chunks = await session.scalar(
+            select(func.count())
+            .select_from(Chunk)
+            .where(
+                Chunk.document_id == document_id,
+                Chunk.embedding.is_not(None),
+            )
+        )
+
+        assert indexed_chunks > 0
 
     assert embedder.calls > 0

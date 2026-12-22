@@ -2,11 +2,10 @@
 
     uv run python scripts/embed_corpus.py --limit 32
     uv run python scripts/embed_corpus.py
-    uv run python scripts/embed_corpus.py --model gemini-embedding-2
-    uv run python scripts/embed_corpus.py --model local:BAAI/bge-small-en-v1.5
+    uv run python scripts/embed_corpus.py --reindex
 
 Vectors go to embedding_cache, keyed by text hash, model and dimensions.
-Run it twice: the second run sends nothing.
+Cached vectors for the configured model are copied into chunks.embedding.
 """
 
 import argparse
@@ -23,6 +22,7 @@ from kuralgpt.ingest.embed import (
     cache_counts,
     embed_chunks,
 )
+from kuralgpt.retrieval.vector import clear_embeddings, index_embeddings
 
 
 async def main_async(args: argparse.Namespace) -> int:
@@ -63,6 +63,25 @@ async def main_async(args: argparse.Namespace) -> int:
             except EmbeddingError as error:
                 print(f"\nStopped: {error}\nWhat was embedded so far is saved. Run it again.")
                 return 1
+
+            mine = (embedder.model, embedder.dims) == (
+                settings.embed_model,
+                settings.embed_dims,
+            )
+
+            if mine and strategy == settings.chunk_strategy:
+                if args.reindex:
+                    cleared = await clear_embeddings(session)
+                    print(f"cleared {cleared} old vector(s)")
+
+                indexed = await index_embeddings(
+                    session,
+                    embedder.model,
+                    embedder.dims,
+                    strategy,
+                )
+                print(f"indexed={indexed} chunk(s) now have a vector in chunks.embedding")
+
     finally:
         await engine.dispose()
         if hasattr(embedder, "aclose"):
@@ -87,6 +106,9 @@ def main() -> int:
     parser.add_argument("--strategy", help="default: CHUNK_STRATEGY")
     parser.add_argument("--limit", type=int, default=0, help="embed at most this many chunks")
     parser.add_argument("--tpm", type=int, help="tokens a minute (default: EMBED_TPM)")
+    parser.add_argument(
+        "--reindex", action="store_true", help="clear existing vectors before indexing"
+    )
     return asyncio.run(main_async(parser.parse_args()))
 
 

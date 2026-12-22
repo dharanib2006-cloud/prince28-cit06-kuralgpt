@@ -11,11 +11,13 @@ from kuralgpt.api.deps import (
     get_ingest_queue,
     get_ingest_repository,
     get_manifest,
+    get_retriever,
     get_usage_repository,
 )
 from kuralgpt.api.main import create_app
 from kuralgpt.config import Settings
 from kuralgpt.llm.gateway import CircuitBreaker, FakeLLM, LLMResult
+from kuralgpt.retrieval.vector import Hit
 
 SAMPLE = [
     {
@@ -188,6 +190,47 @@ class FakeManifest:
         return self.items
 
 
+class FakeSearchRetriever:
+    """Fake semantic retriever for search API tests."""
+
+    def __init__(self):
+        self.last_k = 5
+        self.last_question = None
+        self.last_filters = None
+        self.results = [
+            Hit(
+                chunk_id=1,
+                document_id=1,
+                document="Guide 1",
+                url="https://x.test/guide-1",
+                page_no=1,
+                page_end=1,
+                headings=["Guide"],
+                kind="text",
+                text="Kindness is an important virtue.",
+                score=0.9,
+            ),
+            Hit(
+                chunk_id=2,
+                document_id=2,
+                document="Guide 2",
+                url="https://x.test/guide-2",
+                page_no=2,
+                page_end=2,
+                headings=["Guide"],
+                kind="text",
+                text="Virtue and kindness are valuable.",
+                score=0.8,
+            ),
+        ]
+
+    async def search(self, session, question, *, k=5, filters=None, **kwargs):
+        self.last_question = question
+        self.last_k = k
+        self.last_filters = filters
+        return self.results[:k]
+
+
 @pytest.fixture
 def data_file(tmp_path):
     path = tmp_path / "records.json"
@@ -287,6 +330,9 @@ def client(data_file, monkeypatch):
     fake_ingest_repository = FakeIngestRepository()
     fake_ingest_queue = FakeIngestQueue()
     fake_manifest = FakeManifest()
+    fake_search_retriever = FakeSearchRetriever()
+    app.dependency_overrides[get_retriever] = lambda: fake_search_retriever
+    app.state.fake_search_retriever = fake_search_retriever
 
     app.dependency_overrides[get_ingest_repository] = lambda: fake_ingest_repository
     app.dependency_overrides[get_ingest_queue] = lambda: fake_ingest_queue

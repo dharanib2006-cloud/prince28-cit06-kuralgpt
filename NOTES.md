@@ -2116,3 +2116,146 @@ Rank of the first right chunk for every question (- = unanswerable or not in top
 - Retrieval gaps: the honesty lesson question and the commentator-comparison question had no accepted match in the top 20. These expose metadata/source-coverage and retrieval-matching gaps that need further work; the matcher was not weakened to force a match.
 - The board-exam prediction question is intentionally unanswerable. Both models returned unrelated results, so the system must avoid presenting a retrieved Kural as a prediction.
 - Local default configuration was changed to `gemini-embedding-2` at 768 dimensions and verified through runtime settings. Deployment remains to be completed through the production approval workflow.
+
+## Day 13 - Step 4: Ask Your Corpus
+
+### 1. Answerable question
+
+Question: What is the first Kural and what does it mean?
+
+- Search endpoint: `/v1/search`
+- Requested results: 5
+- Results returned: 5
+- Highest similarity score: **0.8303**
+- Top result: Kural 1
+- The result included the Tamil couplet, Tamil meaning and English translation.
+- The Answer key confirms that Kural 1 is present in the corpus.
+
+### 2. Metadata filter test
+
+Question: What is the first Kural and what does it mean?
+
+Filter: `doc_kind=guideline`
+
+- HTTP request completed successfully.
+- Results returned: 0.
+- Response: `{"total":0,"items":[]}`.
+- No matching chunks were returned for this filter.
+
+### 3. Invalid filter validation test
+
+Request: `/v1/search?q=test&Bad-Name=1`
+
+- Actual HTTP status: **200 OK**.
+- The endpoint ignored the unknown `Bad-Name` parameter and returned search results.
+- Expected HTTP status from the Day 13 guide: **400 Bad Request**.
+- Status: **Needs implementation fix and retest**.
+
+### 4. Unanswerable question
+
+Question: Which Kural will be asked in this year's board exam?
+
+- Requested results: 3
+- Results returned: 3
+- Highest similarity score: **0.7376**
+- Returned Kurals: 501, 427 and 2.
+- These results do not establish or predict which Kural will appear in a future board examination.
+- The search endpoint returns nearest vector matches even when the question is not answerable from the corpus.
+
+### 5. Score comparison
+
+| Query | Highest similarity score |
+|---|---:|
+| Answerable: First Kural and its meaning | 0.8303 |
+| Unanswerable: Future board exam prediction | 0.7376 |
+| Difference | 0.0927 |
+
+### 6. Findings and next steps
+
+- The answerable question retrieved Kural 1 as its top result.
+- The unanswerable question still received a relatively high similarity score.
+- Similarity score alone is not sufficient evidence that a question can be answered from the corpus.
+- Use these observed scores as initial evidence for tomorrow's refusal-threshold calibration; do not treat them as a final threshold.
+- Unknown query-parameter validation remains to be implemented and tested.
+- The `doc_kind=guideline` query returned no matching records; this does not establish that every possible metadata field is supported as a filter.
+
+**Day 13 Step 4 status:** Search experiments completed. Unknown-parameter validation fix and final regression tests are pending.
+
+### 7. Final validation - Step 4 completed
+
+- Added validation to reject unknown query parameters.
+- Unknown parameter test: `Bad-Name=1`.
+- Live API response: **HTTP 400 Bad Request**.
+- Error detail: `Unknown query parameter(s): Bad-Name`.
+- Valid search query (`kindness`, k=3) returned 3 results successfully.
+- Targeted search API tests: **8 passed**.
+- Full project test suite: **204 passed**.
+- One non-blocking urllib3 optional PySocks dependency warning was reported.
+
+**Day 13 Step 4 status: COMPLETE.**
+
+Search experiments, metadata-filter check, unanswerable-query comparison, unknown-parameter validation, live API checks and full regression tests have been completed.
+
+## D13 - The index: recall against speed
+
+<!-- index:start -->
+4,728 vectors, 50 queries, k = 10.
+
+| Search | recall@10 | p95 ms | median ms |
+|---|---:|---:|---:|
+| Exact (no index) | 100% | 287.3 | 273.6 |
+| HNSW, ef_search = 10 | 97% | 600.6 | 292.6 |
+| HNSW, ef_search = 40 | 98% | 272.1 | 263.2 |
+| HNSW, ef_search = 100 | 98% | 1099.1 | 264.2 |
+
+EXPLAIN ANALYZE (ef_search = 10):
+
+```
+Limit  (cost=149.23..216.43 rows=10 width=12) (actual time=0.262..0.313 rows=10.00 loops=1)
+  Buffers: shared hit=329
+  ->  Index Scan using ix_chunks_embedding_hnsw on chunks  (cost=149.23..19483.73 rows=2877 width=12) (actual time=0.261..0.311 rows=10.00 loops=1)
+        Order By: (embedding <=> '[...]'::vector)
+        Filter: ((embedding IS NOT NULL) AND ((strategy)::text = 'structure'::text))
+        Index Searches: 1
+        Buffers: shared hit=329
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.109 ms
+Execution Time: 0.357 ms
+```
+<!-- index:end -->
+
+## Day 13 - Step 6: Vector indexing integration tests
+
+### 1. Ingestion worker integration
+
+- Connected `index_embeddings()` to the ingestion worker after `embed_chunks()`.
+- The worker indexes cached embeddings for the document using the configured embedding model, dimensions and chunk strategy.
+- The worker records the indexed chunk count in `counts["indexed"]`.
+- The integration test verifies that embeddings are saved in `EmbeddingCache`.
+- It also verifies that indexed chunks contain non-null vectors.
+
+### 2. Vector indexing and search tests
+
+Added `tests/integration/test_vector_search.py` with four tests:
+
+- `test_index_embeddings_copies_cached_vectors`: verifies cached vectors are copied to chunks.
+- `test_vector_search_returns_nearest_chunk_first`: verifies nearest-vector ordering.
+- `test_vector_search_applies_metadata_filters`: verifies metadata filtering.
+- `test_clear_embeddings_removes_vectors_from_search`: verifies clearing embeddings removes chunks from search results.
+
+### 3. Test results
+
+| Test suite | Result |
+|---|---:|
+| Vector-search integration tests | 4 passed |
+| Ingestion-worker integration tests | 8 passed |
+| Unit tests | 204 passed |
+| Full integration tests | 34 passed |
+| Combined unit and integration tests | 238 passed |
+
+- Ruff lint checks: passed.
+- Ruff format checks: passed.
+- One non-blocking optional PySocks dependency warning was reported.
+
+**Day 13 Step 6 status: IMPLEMENTATION AND TESTS COMPLETE.**

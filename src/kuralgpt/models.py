@@ -3,6 +3,7 @@
 from datetime import date, datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -252,7 +253,17 @@ class Chunk(Base):
     sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
 
+    # The chunk as a 768-dimensional vector.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(768))
+
     __table_args__ = (
+        Index(
+            "ix_chunks_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_with={"m": 16, "ef_construction": 64},
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
         UniqueConstraint(
             "document_id",
             "strategy",
