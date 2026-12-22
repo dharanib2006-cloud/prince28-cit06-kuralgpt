@@ -246,3 +246,32 @@ UsageDep = Annotated[UsageRepository, Depends(get_usage_repository)]
 IngestRepoDep = Annotated[IngestRepository, Depends(get_ingest_repository)]
 ManifestDep = Annotated[Manifest, Depends(get_manifest)]
 QueueDep = Annotated[IngestQueue, Depends(get_ingest_queue)]
+
+
+def get_embedder(request: Request):
+    """Return the application-wide embedder or report that search is unavailable."""
+    embedder = getattr(request.app.state, "embedder", None)
+
+    if embedder is None:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Semantic search is unavailable because the embedding model "
+                "is not configured. Set EMBED_API_KEY or GEMINI_API_KEY."
+            ),
+        )
+
+    return embedder
+
+
+def get_retriever(
+    embedder=Depends(get_embedder),
+    settings: Settings = Depends(get_app_settings),
+):
+    """Build a retriever using the application-wide embedder."""
+    from kuralgpt.retrieval.retriever import Retriever
+
+    return Retriever(
+        embedder,
+        strategy=settings.chunk_strategy,
+    )

@@ -29,6 +29,11 @@ def get_database_url() -> str:
     return to_asyncpg_url(raw_url)
 
 
+def include_object(object, name, type_, reflected, compare_to):
+    """Ignore the unrelated legacy Neon test table during autogeneration."""
+    return not (type_ == "table" and reflected and name == "playing_with_neon")
+
+
 def run_migrations_offline() -> None:
     """Run migrations without a database connection."""
     context.configure(
@@ -37,6 +42,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -49,6 +55,7 @@ def do_run_migrations(connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
+        include_object=include_object,
     )
 
     with context.begin_transaction():

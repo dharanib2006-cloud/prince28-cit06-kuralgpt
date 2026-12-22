@@ -18,6 +18,7 @@ from kuralgpt.ingest.store import record_parse_failure, store_parsed_document
 from kuralgpt.llm.extract import document_text, extract, get_document, save
 from kuralgpt.llm.prompts import load_prompt
 from kuralgpt.models import Document, IngestItem
+from kuralgpt.retrieval.vector import index_embeddings
 
 
 class PermanentIngestError(Exception):
@@ -219,13 +220,24 @@ async def _embed_document(ctx: dict, document_id: int) -> dict[str, int]:
     async_session_factory = ctx["async_session_factory"]
 
     async with async_session_factory() as session:
-        return await embed_chunks(
+        counts = await embed_chunks(
             session,
             embedder,
             ctx["settings"].chunk_strategy,
             pace=ctx.get("embed_pace"),
             document_id=document_id,
         )
+
+        indexed = await index_embeddings(
+            session,
+            embedder.model,
+            embedder.dims,
+            ctx["settings"].chunk_strategy,
+            document_id,
+        )
+
+        counts["indexed"] = indexed
+        return counts
 
 
 async def _refresh_chunk_metadata(document_id: int) -> None:
