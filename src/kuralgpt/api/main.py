@@ -15,7 +15,7 @@ from kuralgpt.api.errors import (
     validation_error_handler,
 )
 from kuralgpt.api.middleware import RequestContextMiddleware
-from kuralgpt.api.routes import chat, documents, health, ingest, llm, search, stats
+from kuralgpt.api.routes import ask, chat, documents, health, ingest, llm, search, stats
 from kuralgpt.api.routes.chat import load_prompt
 from kuralgpt.config import Settings, get_settings
 from kuralgpt.db.session import get_engine
@@ -46,6 +46,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.classify_prompt = load_prompt(
             settings.prompts_dir,
             "classify_v4",
+        )
+
+        app.state.answer_prompt = load_prompt(
+            settings.prompts_dir,
+            "answer_v1",
         )
 
         app.state.llm_gateway = create_gateway(settings)
@@ -133,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(stats.router)
     app.include_router(search.router)
     app.include_router(chat.router, prefix="/v1")
+    app.include_router(ask.router, prefix="/v1")
     app.include_router(llm.router)
     app.include_router(ingest.router, prefix="/v1")
 

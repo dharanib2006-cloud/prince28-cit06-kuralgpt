@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     embed_api_key: str = ""
     embed_batch: int = 16
     embed_tpm: int = 15000
+
+    # Answers (Day 14). Below ask_min_score no chunk is close enough: refuse, call no model.
+    ask_k: int = 5
+    ask_min_score: float = 0.35
+    ask_router: bool = True  # route the question first (Day 9's classify prompt)
     log_level: str = "INFO"
     data_file: Path = Path("data/sample_records.json")
 
