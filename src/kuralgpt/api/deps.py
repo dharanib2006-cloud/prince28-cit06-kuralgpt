@@ -275,3 +275,33 @@ def get_retriever(
         embedder,
         strategy=settings.chunk_strategy,
     )
+
+
+def get_answerer(
+    request: Request,
+    retriever=Depends(get_retriever),
+    gateway: LLMGateway = Depends(get_gateway),
+    settings: Settings = Depends(get_app_settings),
+):
+    """Build the answer pipeline from application-wide services."""
+    from kuralgpt.rag.answer import Answerer, AskConfig
+
+    router = None
+
+    if settings.ask_router:
+        router = (
+            request.app.state.classify_prompt,
+            "classify_v4",
+        )
+
+    return Answerer(
+        retriever=retriever,
+        gateway=gateway,
+        config=AskConfig(
+            prompt=request.app.state.answer_prompt,
+            version="answer_v1",
+            k=settings.ask_k,
+            min_score=settings.ask_min_score,
+            router=router,
+        ),
+    )

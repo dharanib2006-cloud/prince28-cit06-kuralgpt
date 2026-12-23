@@ -2259,3 +2259,17 @@ Added `tests/integration/test_vector_search.py` with four tests:
 - One non-blocking optional PySocks dependency warning was reported.
 
 **Day 13 Step 6 status: IMPLEMENTATION AND TESTS COMPLETE.**
+
+### Step 5 - Tune the refusal
+
+- Answerable Q1 top similarity score: 0.8303.
+- Unanswerable Q6 top similarity score: 0.7376.
+- Difference: 0.0927.
+- D12 embedding evaluation showed overlapping score ranges:
+  answerable minimum 0.71 and unanswerable maximum 0.73.
+- No reliable threshold gap was established.
+- Kept ASK_MIN_SCORE at 0.35 rather than choosing an arbitrary threshold.
+- Q6 was refused by the router gate before the answer model was called.
+- Q1 was answered successfully with the correct Kural 1 citation on page 1.
+
+Result: The refusal behavior and answerable-question behavior were verified.
