@@ -2273,3 +2273,51 @@ Added `tests/integration/test_vector_search.py` with four tests:
 - Q1 was answered successfully with the correct Kural 1 citation on page 1.
 
 Result: The refusal behavior and answerable-question behavior were verified.
+
+## Day 14 - Final Evaluation
+
+### 1. Automated answer evaluation
+
+- Evaluation file: `EVAL_v0.md`
+- Questions evaluated: 10.
+- Answerable questions: 9.
+- Expected source cited: 2/9.
+- Unanswerable questions correctly refused: 1/1.
+- Slowest answer: 17.9 seconds.
+- Q1 and Q7 received correct and complete answers.
+- Q2-Q5 and Q8-Q10 were refused despite being answerable according to the evaluation set.
+- Q6 was correctly refused because the requested future board-exam question cannot be established from the documents.
+
+### 2. Retrieval evaluation
+
+Internal Retriever evaluation using structured metadata:
+
+| Metric | Result |
+|---|---:|
+| Answerable questions | 9 |
+| Hit@5 | 22.22% (2/9) |
+| Mean Reciprocal Rank (MRR) | 0.059 |
+| Unanswerable question | Correctly identified |
+
+- Q1: expected result at rank 3.
+- Q7: expected result at rank 5.
+- The other seven answerable questions did not retrieve an expected result in the top 5.
+
+### 3. Findings
+
+- Vector search and structured metadata retrieval are operational.
+- Metadata propagation was verified for individual Thirukkural records.
+- Retrieval quality remains below the intended target and needs further improvement.
+- The answer system is conservative: it correctly refuses unsupported questions, but also refuses several answerable questions.
+- Tamil text in the generated evaluation file was verified to display correctly after reading it with UTF-8 encoding.
+- `ASK_MIN_SCORE` remains 0.35; no arbitrary threshold change was made.
+
+### 4. Overall Day 14 status
+
+- Implementation and automated tests: complete.
+- Full test suite: 254 passed, 1 warning.
+- Evaluation run and manual answer review: complete.
+- Retrieval evaluation and findings documented.
+- Live Render deployment and verification: pending free usage reset.
+
+**Day 14 local implementation, testing and evaluation documentation: COMPLETE.**
